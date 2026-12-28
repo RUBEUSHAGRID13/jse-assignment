@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
-import { ensureDatabaseUrl } from "./database-url";
+import { PrismaClient as PostgresClient } from "../generated/postgres";
+import { ensureDatabaseUrl, isPostgresUrl } from "./database-url";
 
 ensureDatabaseUrl();
 
@@ -8,6 +9,9 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 export function createPrismaClient(): PrismaClient {
+  if (isPostgresUrl(process.env.DATABASE_URL ?? "")) {
+    return new PostgresClient() as unknown as PrismaClient;
+  }
   return new PrismaClient();
 }
 
@@ -20,7 +24,7 @@ if (process.env.NODE_ENV !== "production") {
 const configuredClients = new WeakSet<PrismaClient>();
 
 export async function configureSqlite(client: PrismaClient = prisma): Promise<void> {
-  if (configuredClients.has(client)) {
+  if (isPostgresUrl(process.env.DATABASE_URL ?? "") || configuredClients.has(client)) {
     return;
   }
 

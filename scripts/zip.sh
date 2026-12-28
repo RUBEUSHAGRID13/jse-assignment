@@ -25,6 +25,8 @@ zip -r "$ARCHIVE_PATH" . \
   -x ".env.*.local" \
   -x "*.zip" \
   -x "*.tsbuildinfo" \
+  -x "src/generated/*" \
+  -x "*/src/generated/*" \
   -x ".DS_Store"
 
 SIZE_BYTES="$(wc -c < "$ARCHIVE_PATH" | tr -d ' ')"

@@ -23,6 +23,10 @@ function sqliteFileUrl(filePath: string) {
  * Published hosts do not ship `.env` or the local SQLite file.
  * Keep an explicit DATABASE_URL when one is set, otherwise open a writable file.
  */
+export function isPostgresUrl(url: string) {
+  return url.startsWith("postgres://") || url.startsWith("postgresql://");
+}
+
 export function resolveDatabaseUrl() {
   const configured = process.env.DATABASE_URL?.trim();
   if (configured) {

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { isPostgresUrl } from "./database-url";
 import { prisma } from "./prisma";
 import { seedDatabase } from "./seed-catalog";
 import { splitSqlStatements, SQLITE_MIGRATIONS } from "./sqlite-schema";
@@ -10,6 +11,13 @@ const globalForDatabase = globalThis as unknown as {
 };
 
 async function tableNames(client: PrismaClient) {
+  if (isPostgresUrl(process.env.DATABASE_URL ?? "")) {
+    const rows = await client.$queryRawUnsafe<Array<{ name: string }>>(
+      `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public'`,
+    );
+    return new Set(rows.map((row) => row.name));
+  }
+
   const rows = await client.$queryRawUnsafe<Array<{ name: string }>>(
     `SELECT name FROM sqlite_master WHERE type = 'table'`,
   );
@@ -39,8 +47,10 @@ async function prepareDatabase(
   const tables = await tableNames(client);
   const schemaReady = REQUIRED_TABLES.every((table) => tables.has(table));
 
-  if (!schemaReady) {
+  if (!schemaReady && !isPostgresUrl(process.env.DATABASE_URL ?? "")) {
     await applySchema(client);
+  } else if (!schemaReady) {
+    throw new Error("The hosted database schema is not ready yet.");
   }
 
   const shouldSeed = options.seed ?? process.env.NODE_ENV !== "test";
