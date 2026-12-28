@@ -74,7 +74,7 @@ describe("HTTP API", () => {
     expect(detailResponse.status).toBe(200);
     expect((detail.order as { id: string }).id).toBe(order.id);
 
-    const listResponse = await listOrdersRoute();
+    const listResponse = await listOrdersRoute(new Request("http://localhost/api/orders"));
     const list = await readJson(listResponse);
     expect((list.orders as unknown[]).length).toBe(1);
 
