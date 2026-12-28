@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
-import { DEMO_ADMIN, DEMO_PASSWORD, DEMO_USERS } from "@/lib/demo-users";
+import { DEMO_ADMIN, DEMO_USERS } from "@/lib/demo-users";
 
 function LoginForm() {
   const router = useRouter();
@@ -115,20 +115,23 @@ function LoginForm() {
       <aside className="card h-fit space-y-4 p-6">
         <h2 className="font-serif text-2xl">Demo accounts</h2>
         <p className="text-sm text-muted">
-          Each seeded account uses the password <code>{DEMO_PASSWORD}</code>. One click signs you in.
+          Shopper demo accounts can sign in with one click. Admin access uses the email and password form.
         </p>
         <div className="rounded-2xl border border-accent/30 bg-accent-soft/60 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-accent-dark">Admin</p>
           <p className="mt-1 font-semibold">{DEMO_ADMIN.name}</p>
           <p className="text-sm text-muted">{DEMO_ADMIN.email}</p>
           <p className="mt-1 text-sm text-muted">{DEMO_ADMIN.note}</p>
+          <p className="mt-2 text-sm text-muted">
+            Sign in with <code>{DEMO_ADMIN.email}</code> and the admin password.
+          </p>
           <button
             type="button"
-            className="btn btn-primary mt-3"
+            className="btn btn-secondary mt-3"
             disabled={busy}
-            onClick={() => void signInDemo(DEMO_ADMIN.email)}
+            onClick={() => setEmail(DEMO_ADMIN.email)}
           >
-            Admin sign-in
+            Use admin email
           </button>
         </div>
         <ul className="space-y-3">

@@ -273,5 +273,9 @@ export async function loginDemoUser(rawInput: unknown) {
     throw new UnauthorizedError("Demo accounts are missing. Run npm run db:seed and try again.");
   }
 
+  if (user.role === "admin") {
+    throw new ValidationError("That demo account is not available.");
+  }
+
   return toPublicUser(user);
 }

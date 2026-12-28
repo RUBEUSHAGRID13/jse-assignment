@@ -36,5 +36,5 @@ export const DEMO_ACCOUNTS = [...DEMO_USERS, DEMO_ADMIN];
 
 export function isDemoEmail(email: string) {
   const normalized = email.trim().toLowerCase();
-  return DEMO_ACCOUNTS.some((user) => user.email === normalized);
+  return DEMO_USERS.some((user) => user.email === normalized);
 }

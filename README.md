@@ -49,7 +49,7 @@ The `User` model has a `role` of `shopper` or `admin`. An admin session can list
 
 ## Demo accounts
 
-After `npm run setup` or `npm run db:seed`, open [http://localhost:3000/login](http://localhost:3000/login). Each demo account uses the password `MarketDemo1!`, and the sign-in page can also sign you in with one click.
+After `npm run setup` or `npm run db:seed`, open [http://localhost:3000/login](http://localhost:3000/login). Each demo account uses the password `MarketDemo1!`. Shopper demo accounts can also sign in with one click. The admin account signs in with email and password.
 
 | Role | Name | Email | What to try |
 | --- | --- | --- | --- |
@@ -97,7 +97,7 @@ Then try these flows in the browser:
 1. Catalog: [http://localhost:3000](http://localhost:3000)
 2. Guest checkout: add a product, check out without signing in, then open [http://localhost:3000/orders](http://localhost:3000/orders)
 3. Demo shopper: sign in at [http://localhost:3000/login](http://localhost:3000/login) and confirm that only that shopper's orders appear
-4. Demo admin: use the **Admin sign-in** button, or sign in with `admin@example.com` and `MarketDemo1!`, then open Orders to see every shopper and guest order
+4. Demo admin: sign in with `admin@example.com` and `MarketDemo1!`, then open Orders to see every shopper and guest order
 
 Local `npm run dev`, `npm run build`, and `npm test` use SQLite. The published app does not receive the local `.env` file or `prisma/dev.db`, and the host does not keep a SQLite file between restarts. The published app therefore uses its hosted Postgres database, applies `migrations/`, and seeds the catalog and demo accounts when the product table is empty.
 
@@ -139,7 +139,7 @@ The suite uses a separate SQLite file (`prisma/test.db`) and covers:
 | `POST` | `/api/cart/quote` | Price a cart from the database and report stock issues |
 | `POST` | `/api/auth/register` | Create a shopper account and start a session |
 | `POST` | `/api/auth/login` | Sign in with email and password |
-| `POST` | `/api/auth/demo` | Sign in as a seeded demo shopper or admin |
+| `POST` | `/api/auth/demo` | Sign in as a seeded demo shopper |
 | `POST` | `/api/auth/logout` | End the current session |
 | `GET` | `/api/auth/me` | Return the signed-in user, or `null` |
 | `POST` | `/api/orders` | Create an order for the signed-in user, or for a guest session |

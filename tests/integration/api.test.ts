@@ -277,7 +277,7 @@ describe("HTTP API", () => {
     expect(allowed.headers.get("set-cookie")).toContain("lineate_session=");
   });
 
-  it("allows one-click admin demo sign in", async () => {
+  it("rejects passwordless demo sign in for the admin account", async () => {
     await createUser({
       id: "user_market_admin",
       email: "admin@example.com",
@@ -285,17 +285,28 @@ describe("HTTP API", () => {
       role: "admin",
     });
 
-    const response = await demoLoginRoute(
+    const denied = await demoLoginRoute(
       new Request("http://localhost/api/auth/demo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "admin@example.com" }),
       }),
     );
-    const body = await readJson(response);
+    expect(denied.status).toBe(400);
 
-    expect(response.status).toBe(200);
+    const success = await loginRoute(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@example.com",
+          password: "MarketDemo1!",
+        }),
+      }),
+    );
+    const body = await readJson(success);
+    expect(success.status).toBe(200);
     expect((body.user as { role: string }).role).toBe("admin");
-    expect(response.headers.get("set-cookie")).toContain("lineate_session=");
+    expect(success.headers.get("set-cookie")).toContain("lineate_session=");
   });
 });
