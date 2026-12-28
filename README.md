@@ -6,10 +6,10 @@ A full-stack checkout app for the Lineate Junior Software Engineer assignment. S
 
 The app is a Next.js App Router project with TypeScript, Prisma, and SQLite.
 
-- **UI:** catalog, cart, checkout, order list, and order detail pages.
+- **UI:** catalog, cart, checkout, sign-in, registration, order list, and order detail pages.
 - **API:** Next.js route handlers under `src/app/api`.
-- **Domain logic:** `src/lib/checkout.ts`, `src/lib/cart.ts`, and `src/lib/catalog.ts`. Route handlers stay thin and call these functions.
-- **Database:** Prisma models for `Product`, `Order`, and `OrderItem`. Money is stored as integer cents.
+- **Domain logic:** `src/lib/checkout.ts`, `src/lib/cart.ts`, `src/lib/catalog.ts`, and `src/lib/auth.ts`. Route handlers stay thin and call these functions.
+- **Database:** Prisma models for `User`, `Session`, `Product`, `Order`, and `OrderItem`. Money is stored as integer cents.
 
 Cart contents live in the browser (`localStorage`) so add, remove, and quantity changes stay instant. Checkout never trusts that local state for money or inventory. The cart and checkout pages ask `POST /api/cart/quote` for current prices, stock, and totals.
 
@@ -37,9 +37,25 @@ SQLite allows one writer at a time, so checkout writes are also queued in proces
 
 Successful checkout writes a `confirmed` order. Seed data also includes a `pending` order and a `cancelled` order so every status is visible immediately. Pending orders can be confirmed. Pending or confirmed orders can be cancelled, which restores stock in a transaction.
 
-## Production Considerations
+### Accounts and per-user orders
 
-- Orders are listed globally without authentication so reviewer verification stays effortless. In production, orders would be scoped to an authenticated `user_id` or a signed session/order token, with a separate admin view.
+Shoppers sign in with an email and password. Passwords are stored as scrypt hashes, and the browser keeps an HttpOnly session cookie. Catalog browsing and cart quotes stay public. Placing an order, listing orders, and reading, confirming, or cancelling an order all require that session.
+
+Every order stores the signed-in user's id. `GET /api/orders` returns only that user's orders. `GET /api/orders/:id`, confirm, and cancel look up the order by both id and owner. Another signed-in user receives `404` and cannot change the order or restore its stock.
+
+There is no separate admin view in this app. A production shop would add one for fulfillment staff, still without letting one customer open another customer's orders.
+
+## Demo accounts
+
+After `npm run setup` or `npm run db:seed`, open [http://localhost:3000/login](http://localhost:3000/login). Each demo account uses the password `MarketDemo1!`, and the sign-in page can also sign you in with one click.
+
+| Name | Email | Seeded order |
+| --- | --- | --- |
+| Maya Chen | `maya.chen@example.com` | Confirmed headphones and mouse |
+| Jordan Hale | `jordan.hale@example.com` | Pending desk lamp, ready to confirm or cancel |
+| Samira Ortiz | `samira.ortiz@example.com` | Cancelled mug |
+
+You can also register a new account from [http://localhost:3000/register](http://localhost:3000/register). A new account starts with an empty order list.
 
 ## Prerequisites
 
@@ -57,7 +73,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` generates the Prisma client, applies migrations, and seeds sample products plus three example orders.
+`npm run setup` generates the Prisma client, applies migrations, and seeds sample products, three demo accounts, and one example order for each account.
 
 Open [http://localhost:3000](http://localhost:3000).
 
@@ -86,6 +102,7 @@ The suite uses a separate SQLite file (`prisma/test.db`) and covers:
 - server-side price validation when the client sends tampered prices
 - stock validation that rejects quantities above available inventory
 - concurrent checkouts competing for limited stock
+- sign-in, and order ownership isolation across list, detail, confirm, and cancel
 
 ## API
 
@@ -94,11 +111,16 @@ The suite uses a separate SQLite file (`prisma/test.db`) and covers:
 | `GET` | `/api/products` | List catalog products with price and stock |
 | `GET` | `/api/products/:id` | Fetch one product |
 | `POST` | `/api/cart/quote` | Price a cart from the database and report stock issues |
-| `POST` | `/api/orders` | Create an order from cart items |
-| `GET` | `/api/orders` | List persisted orders |
-| `GET` | `/api/orders/:id` | Fetch one order and its items |
-| `POST` | `/api/orders/:id/confirm` | Confirm a pending order |
-| `POST` | `/api/orders/:id/cancel` | Cancel a pending or confirmed order and restore stock |
+| `POST` | `/api/auth/register` | Create an account and start a session |
+| `POST` | `/api/auth/login` | Sign in with email and password |
+| `POST` | `/api/auth/demo` | Sign in as a seeded demo account |
+| `POST` | `/api/auth/logout` | End the current session |
+| `GET` | `/api/auth/me` | Return the signed-in user, or `null` |
+| `POST` | `/api/orders` | Create an order for the signed-in user |
+| `GET` | `/api/orders` | List the signed-in user's orders |
+| `GET` | `/api/orders/:id` | Fetch one of the signed-in user's orders |
+| `POST` | `/api/orders/:id/confirm` | Confirm one of the signed-in user's pending orders |
+| `POST` | `/api/orders/:id/cancel` | Cancel one of the signed-in user's orders and restore stock |
 
 ### Quote a cart
 
@@ -113,9 +135,12 @@ Content-Type: application/json
 
 ### Place an order
 
+Sign in first so the response includes the `lineate_session` cookie, then send that cookie with the order request.
+
 ```http
 POST /api/orders
 Content-Type: application/json
+Cookie: lineate_session=...
 
 {
   "customerName": "Alex Rivera",
@@ -142,7 +167,7 @@ Error responses use this shape:
 prisma/                 schema, migrations, and seed data
 src/app/                pages and API routes
 src/components/         cart state and shared UI
-src/lib/                pricing, checkout, validation, and Prisma client
+src/lib/                pricing, checkout, auth, validation, and Prisma client
 tests/                  unit and integration tests
 scripts/zip.sh          clean source archive for submission
 ```

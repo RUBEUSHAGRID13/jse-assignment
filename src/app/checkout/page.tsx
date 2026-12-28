@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { useCart } from "@/components/CartProvider";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { formatMoney } from "@/lib/money";
@@ -23,11 +24,14 @@ type Quote = {
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, hydrated, clearCart } = useCart();
+  const { user, ready } = useAuth();
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const name = nameDraft ?? user?.name ?? "";
+  const email = emailDraft ?? user?.email ?? "";
 
   useEffect(() => {
     if (!hydrated || items.length === 0) {
@@ -97,8 +101,27 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!hydrated) {
+  if (!hydrated || !ready) {
     return <p className="text-muted">Preparing checkout…</p>;
+  }
+
+  if (!user) {
+    return (
+      <section className="card px-6 py-12 text-center">
+        <h1 className="font-serif text-4xl">Sign in to check out</h1>
+        <p className="mt-3 text-muted">
+          Your order is saved to your account, so only you can view, confirm, or cancel it.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/login?next=/checkout" className="btn btn-primary">
+            Sign in
+          </Link>
+          <Link href="/register" className="btn btn-secondary">
+            Create an account
+          </Link>
+        </div>
+      </section>
+    );
   }
 
   if (items.length === 0) {
@@ -125,7 +148,7 @@ export default function CheckoutPage() {
             <span>Full name</span>
             <input
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => setNameDraft(event.target.value)}
               autoComplete="name"
               required
             />
@@ -135,7 +158,7 @@ export default function CheckoutPage() {
             <input
               type="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => setEmailDraft(event.target.value)}
               autoComplete="email"
               required
             />

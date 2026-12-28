@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "./AuthProvider";
 import { useCart } from "./CartProvider";
 
 const links = [
@@ -12,7 +13,15 @@ const links = [
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const { itemCount, hydrated, addGeneration } = useCart();
+  const { user, ready, signOut } = useAuth();
+
+  async function handleSignOut() {
+    await signOut();
+    router.push("/");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b border-line/80 bg-paper/90 backdrop-blur">
@@ -46,6 +55,25 @@ export function Header() {
               </Link>
             );
           })}
+          {ready && user ? (
+            <div className="flex items-center gap-2">
+              <span className="px-2 text-sm text-muted">{user.name}</span>
+              <button type="button" className="btn btn-secondary min-h-9 px-3 text-sm" onClick={() => void handleSignOut()}>
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className={`rounded-full px-3 py-2 text-sm font-semibold ${
+                pathname === "/login" || pathname === "/register"
+                  ? "bg-accent-soft text-accent-dark"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              Sign in
+            </Link>
+          )}
         </nav>
       </div>
     </header>

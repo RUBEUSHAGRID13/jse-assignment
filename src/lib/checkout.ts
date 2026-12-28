@@ -196,6 +196,7 @@ async function decrementStockOrThrow(
 
 export async function createOrder(
   rawInput: unknown,
+  userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   const input = parseOrThrow(createOrderSchema, rawInput);
@@ -237,6 +238,7 @@ export async function createOrder(
 
           return tx.order.create({
             data: {
+              userId,
               status: "confirmed",
               customerName: input.customerName,
               customerEmail: input.customerEmail.toLowerCase(),
@@ -267,20 +269,25 @@ export async function createOrder(
   return serializeOrder(order);
 }
 
-export async function listOrders(db: PrismaClient = prisma): Promise<OrderRecord[]> {
+export async function listOrders(
+  userId: string,
+  db: PrismaClient = prisma,
+): Promise<OrderRecord[]> {
   const orders = await db.order.findMany({
+    where: { userId },
     include: { items: true },
     orderBy: { createdAt: "desc" },
   });
   return orders.map(serializeOrder);
 }
 
-export async function getOrderById(
+async function findOwnedOrder(
+  db: DbClient,
   id: string,
-  db: PrismaClient = prisma,
-): Promise<OrderRecord> {
-  const order = await db.order.findUnique({
-    where: { id },
+  userId: string,
+) {
+  const order = await db.order.findFirst({
+    where: { id, userId },
     include: { items: true },
   });
 
@@ -288,11 +295,20 @@ export async function getOrderById(
     throw new NotFoundError("That order could not be found.");
   }
 
-  return serializeOrder(order);
+  return order;
+}
+
+export async function getOrderById(
+  id: string,
+  userId: string,
+  db: PrismaClient = prisma,
+): Promise<OrderRecord> {
+  return serializeOrder(await findOwnedOrder(db, id, userId));
 }
 
 export async function cancelOrder(
   id: string,
+  userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   const order = await withSqliteWriteLock(() =>
@@ -301,14 +317,7 @@ export async function cancelOrder(
 
       return db.$transaction(
         async (tx) => {
-          const existing = await tx.order.findUnique({
-            where: { id },
-            include: { items: true },
-          });
-
-          if (!existing) {
-            throw new NotFoundError("That order could not be found.");
-          }
+          const existing = await findOwnedOrder(tx, id, userId);
 
           if (existing.status === "cancelled") {
             throw new InvalidStatusError("This order is already cancelled.");
@@ -321,6 +330,7 @@ export async function cancelOrder(
           const updated = await tx.order.updateMany({
             where: {
               id,
+              userId,
               status: { in: ["pending", "confirmed"] },
             },
             data: { status: "cancelled" },
@@ -355,24 +365,18 @@ export async function cancelOrder(
 
 export async function confirmOrder(
   id: string,
+  userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   const order = await db.$transaction(async (tx) => {
-    const existing = await tx.order.findUnique({
-      where: { id },
-      include: { items: true },
-    });
-
-    if (!existing) {
-      throw new NotFoundError("That order could not be found.");
-    }
+    const existing = await findOwnedOrder(tx, id, userId);
 
     if (existing.status !== "pending") {
       throw new InvalidStatusError("Only pending orders can be confirmed.");
     }
 
     const updated = await tx.order.updateMany({
-      where: { id, status: "pending" },
+      where: { id, userId, status: "pending" },
       data: { status: "confirmed" },
     });
 

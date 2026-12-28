@@ -37,6 +37,40 @@ export const createOrderSchema = z.object({
   shippingCents: z.number().optional(),
 });
 
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Enter the name that should appear on your account.")
+    .max(80, "Name is too long."),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .max(120, "Email is too long."),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(72, "Password is too long."),
+});
+
+export const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .max(120, "Email is too long."),
+  password: z.string().min(1, "Enter your password.").max(72, "Password is too long."),
+});
+
+export const demoLoginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .max(120, "Email is too long."),
+});
+
 export type CartItemInput = z.infer<typeof cartItemSchema>;
 export type CartQuoteInput = z.infer<typeof cartQuoteSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

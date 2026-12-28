@@ -1,8 +1,11 @@
+import { hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function resetDatabase() {
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.product.deleteMany();
 }
 
@@ -29,6 +32,25 @@ export async function createProduct(
       priceCents: overrides.priceCents ?? 2500,
       stock: overrides.stock ?? 5,
       imagePath: overrides.imagePath ?? "/products/mug.svg",
+    },
+  });
+}
+
+export async function createUser(
+  overrides: Partial<{
+    id: string;
+    name: string;
+    email: string;
+    password: string;
+  }> = {},
+) {
+  const suffix = Math.random().toString(36).slice(2, 8);
+  return prisma.user.create({
+    data: {
+      id: overrides.id,
+      name: overrides.name ?? "Alex Rivera",
+      email: overrides.email ?? `alex.${suffix}@example.com`,
+      passwordHash: await hashPassword(overrides.password ?? "MarketDemo1!"),
     },
   });
 }

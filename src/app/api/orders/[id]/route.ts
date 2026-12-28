@@ -1,6 +1,7 @@
 import { jsonError, jsonOk } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
 import { getOrderById } from "@/lib/checkout";
-import { privateJson, requireViewer } from "@/lib/viewer";
+import { privateJson } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -8,14 +9,10 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const identity = await requireViewer(request);
-  if (identity instanceof Response) {
-    return identity;
-  }
-
   try {
+    const user = await requireUser(request);
     const { id } = await context.params;
-    const order = await getOrderById(id);
+    const order = await getOrderById(id, user.id);
     return privateJson(jsonOk({ order }));
   } catch (error) {
     return privateJson(jsonError(error));

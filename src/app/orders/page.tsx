@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
@@ -21,6 +22,7 @@ type Order = {
 };
 
 export default function OrdersPage() {
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +38,10 @@ export default function OrdersPage() {
         }
       } catch (loadError) {
         if (!cancelled) {
+          if (loadError instanceof ClientApiError && loadError.status === 401) {
+            router.push("/login?next=/orders");
+            return;
+          }
           setError(
             loadError instanceof ClientApiError
               ? loadError.message
@@ -53,14 +59,14 @@ export default function OrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-4xl">Orders</h1>
         <p className="mt-2 text-muted">
-          Every placed order is stored with its line items, status, and server-calculated totals.
+          These are the orders placed by your signed-in account, with line items, status, and server-calculated totals.
         </p>
       </div>
 

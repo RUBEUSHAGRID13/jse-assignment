@@ -1,4 +1,6 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/lib/auth";
+import { DEMO_PASSWORD, DEMO_USERS } from "../src/lib/demo-users";
 
 const prisma = new PrismaClient();
 
@@ -151,15 +153,30 @@ const products = [
 async function main() {
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.product.deleteMany();
 
   for (const product of products) {
     await prisma.product.create({ data: product });
   }
 
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  for (const user of DEMO_USERS) {
+    await prisma.user.create({
+      data: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        passwordHash,
+      },
+    });
+  }
+
   await prisma.order.create({
     data: {
       id: "order_seed_confirmed",
+      userId: "user_maya_chen",
       status: "confirmed",
       customerName: "Maya Chen",
       customerEmail: "maya.chen@example.com",
@@ -199,6 +216,7 @@ async function main() {
   await prisma.order.create({
     data: {
       id: "order_seed_pending",
+      userId: "user_jordan_hale",
       status: "pending",
       customerName: "Jordan Hale",
       customerEmail: "jordan.hale@example.com",
@@ -227,6 +245,7 @@ async function main() {
   await prisma.order.create({
     data: {
       id: "order_seed_cancelled",
+      userId: "user_samira_ortiz",
       status: "cancelled",
       customerName: "Samira Ortiz",
       customerEmail: "samira.ortiz@example.com",

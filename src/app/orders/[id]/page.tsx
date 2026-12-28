@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
@@ -27,6 +27,7 @@ type Order = {
 
 function OrderDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,10 @@ function OrderDetailContent() {
         }
       } catch (loadError) {
         if (!cancelled) {
+          if (loadError instanceof ClientApiError && loadError.status === 401) {
+            router.push(`/login?next=/orders/${params.id}`);
+            return;
+          }
           setError(
             loadError instanceof ClientApiError
               ? loadError.message
@@ -56,7 +61,7 @@ function OrderDetailContent() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, router]);
 
   async function updateStatus(action: "cancel" | "confirm") {
     if (!order) {

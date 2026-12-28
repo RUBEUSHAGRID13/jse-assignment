@@ -5,7 +5,8 @@ export type ErrorCode =
   | "INSUFFICIENT_STOCK"
   | "PRODUCT_UNAVAILABLE"
   | "INVALID_STATUS"
-  | "CONFLICT";
+  | "CONFLICT"
+  | "UNAUTHORIZED";
 
 export class AppError extends Error {
   readonly code: ErrorCode;
@@ -76,6 +77,20 @@ export class InvalidStatusError extends AppError {
   constructor(message: string) {
     super("INVALID_STATUS", message, 409);
     this.name = "InvalidStatusError";
+  }
+}
+
+export class UnauthorizedError extends AppError {
+  constructor(message = "Sign in to continue.") {
+    super("UNAUTHORIZED", message, 401);
+    this.name = "UnauthorizedError";
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super("CONFLICT", message, 409);
+    this.name = "ConflictError";
   }
 }
 
