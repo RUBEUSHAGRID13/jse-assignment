@@ -1,117 +1,69 @@
 # Lineate Market — Mini E-commerce Checkout
 
-A full-stack checkout app for the Lineate Junior Software Engineer assignment. Shoppers can browse a seeded catalog, manage a cart, and place orders that are priced and persisted on the server. Checkout works for signed-in shoppers and for guests. An admin account can review and manage every order.
+A full-stack checkout app for the Lineate Junior Software Engineer assignment. Shoppers can browse a catalog, manage a cart, and place orders that are priced and stored on the server.
 
-## Architecture
+The app also includes the optional assignment items: inventory checks, oversell protection, order statuses, concurrent checkout handling, database transactions, and server-side price validation.
 
-The app is a Next.js App Router project with TypeScript, Prisma, and SQLite.
+## What it does
 
-- **UI:** catalog, cart, checkout, sign-in, registration, order list, and order detail pages.
-- **API:** Next.js route handlers under `src/app/api`.
-- **Domain logic:** `src/lib/checkout.ts`, `src/lib/cart.ts`, `src/lib/catalog.ts`, and `src/lib/auth.ts`. Route handlers stay thin and call these functions.
-- **Database:** Prisma models for `User`, `Session`, `GuestSession`, `Product`, `Order`, and `OrderItem`. Money is stored as integer cents.
+- Browse products with price and remaining stock.
+- Add, remove, and change cart quantities.
+- See subtotal and total from current catalog prices.
+- Place an order as a guest or as a signed-in shopper.
+- Persist orders and order items in SQLite.
+- Confirm a pending order, or cancel an order and restore stock.
 
-Cart contents live in the browser (`localStorage`) so add, remove, and quantity changes stay instant. Checkout never trusts that local state for money or inventory. The cart and checkout pages ask `POST /api/cart/quote` for current prices, stock, and totals.
+Checkout never trusts client prices. `POST /api/cart/quote` and `POST /api/orders` load products from the database and calculate totals on the server. Order creation runs in a transaction and decrements stock only when enough units remain, so two checkouts cannot buy the last unit.
 
-### Server-side pricing
-
-`quoteCart` and `createOrder` load every product from SQLite and calculate line totals, subtotal, and total on the server. Optional client fields such as `unitPriceCents`, `priceCents`, `subtotalCents`, and `totalCents` are accepted only so a tampered payload can be ignored. The persisted order always uses the catalog price at checkout time, and each order item stores that unit price as a snapshot.
-
-### Inventory and overselling
-
-Each product has a `stock` count. The catalog and cart show remaining stock. Adding more than the available quantity is blocked in the UI, and checkout rejects the same case with a `409` response and a message such as `Only 1 unit of Last Light Monitor Bar is available.`
-
-### Transactions and concurrent purchases
-
-Order creation runs in a Prisma interactive transaction:
-
-1. Load the requested products.
-2. Recalculate prices from the database.
-3. Decrement stock with a conditional update: `stock >= quantity`.
-4. Insert the order and its items.
-5. Commit, or roll back the whole checkout if any step fails.
-
-The conditional decrement is the concurrency guard. If two requests try to buy the last unit, only one `UPDATE` matches a row. The other request sees `count !== 1`, throws an insufficient-stock error, and leaves inventory unchanged. Stock cannot go negative.
-
-SQLite allows one writer at a time, so checkout writes are also queued in process and retried if a lock timeout occurs. The database transaction remains the source of truth: even if two app processes raced, the conditional stock update would still reject the losing purchase.
-
-Successful checkout writes a `confirmed` order. Seed data also includes a `pending` order and a `cancelled` order so every status is visible immediately. Pending orders can be confirmed. Pending or confirmed orders can be cancelled, which restores stock in a transaction.
-
-### Accounts, guest checkout, and admin access
-
-Shoppers can sign in with an email and password. Passwords are stored as scrypt hashes, and the browser keeps an HttpOnly session cookie. Catalog browsing and cart quotes stay public.
-
-Guests can place an order without signing in. The first guest checkout issues an HttpOnly `lineate_guest` cookie. Later requests from that browser can list, view, confirm, or cancel only the orders attached to that guest session.
-
-Signed-in shoppers stay scoped to their own account orders. A shopper session never inherits guest orders from the same browser, and one shopper cannot open another shopper's orders.
-
-The `User` model has a `role` of `shopper` or `admin`. An admin session can list, view, confirm, and cancel every order, including guest orders. Role and ownership checks run on the server for list, detail, confirm, and cancel. A non-admin request for someone else's order receives `404` and cannot change the order or restore its stock.
-
-## Demo accounts
-
-After `npm run setup` or `npm run db:seed`, open [http://localhost:3000/login](http://localhost:3000/login). Each demo account uses the password `MarketDemo1!`. Shopper demo accounts can also sign in with one click. The admin account signs in with email and password.
-
-| Role | Name | Email | What to try |
-| --- | --- | --- | --- |
-| Admin | Market Admin | `admin@example.com` | See every shopper and guest order, then confirm or cancel them |
-| Shopper | Maya Chen | `maya.chen@example.com` | Confirmed headphones and mouse |
-| Shopper | Jordan Hale | `jordan.hale@example.com` | Pending desk lamp, ready to confirm or cancel |
-| Shopper | Samira Ortiz | `samira.ortiz@example.com` | Cancelled mug |
-
-You can also register a new account from [http://localhost:3000/register](http://localhost:3000/register). A new account starts with an empty order list.
-
-### Guest checkout
-
-1. Open the catalog without signing in.
-2. Add an item to the cart and continue to checkout.
-3. Enter a name and email, then place the order.
-4. Open [http://localhost:3000/orders](http://localhost:3000/orders) in the same browser to see that guest order.
-5. A different browser, a private window, or a signed-in shopper cannot see or change that guest order.
+Guests can check out without an account. Signed-in shoppers see only their own orders. The demo admin can review every order.
 
 ## Prerequisites
 
 - Node.js 20.9 or newer
 - npm 10 or newer
 
-No separate database server is required for local development.
+No separate database server is required.
 
 ## Local setup
 
-From a fresh clone, run:
+Copy `.env.example` to `.env`, then run:
 
 ```bash
-cp .env.example .env
 npm install
 npm run setup
 npm run dev
 ```
 
-`npm run setup` generates the Prisma client, applies migrations, and seeds sample products, the demo admin, three demo shoppers, and one example order for each shopper.
+`npm run setup` generates the Prisma client, applies migrations, and seeds the catalog, demo accounts, and example orders.
 
-Then open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000).
 
-To test the main flows locally:
-
-Then try these flows in the browser:
-
-1. Catalog: [http://localhost:3000](http://localhost:3000)
-2. Guest checkout: add a product, check out without signing in, then open [http://localhost:3000/orders](http://localhost:3000/orders)
-3. Demo shopper: sign in at [http://localhost:3000/login](http://localhost:3000/login) and confirm that only that shopper's orders appear
-4. Demo admin: sign in with `admin@example.com` and `MarketDemo1!`, then open Orders to see every shopper and guest order
-
-Local `npm run dev`, `npm run build`, and `npm test` use SQLite. The published app does not receive the local `.env` file or `prisma/dev.db`, and the host does not keep a SQLite file between restarts. The published app therefore uses its hosted Postgres database, applies `migrations/`, and seeds the catalog and demo accounts when the product table is empty.
-
-Useful follow-up commands:
+Useful commands:
 
 ```bash
 npm run db:migrate    # apply migrations
 npm run db:seed       # reset sample catalog, demo accounts, and example orders
 npm run db:reset      # drop, migrate, and seed
-npm test              # unit + API/integration tests
+npm test              # unit and integration tests
 npm run build         # production build
 npm start             # serve the production build
 npm run zip           # write mini-ecommerce-checkout.zip
 ```
+
+## Demo accounts
+
+Open [http://localhost:3000/login](http://localhost:3000/login). Every demo account uses the password `MarketDemo1!`. Shopper accounts can also sign in with one click.
+
+| Role | Name | Email | What to try |
+| --- | --- | --- | --- |
+| Admin | Market Admin | `admin@example.com` | See every order, then confirm or cancel |
+| Shopper | Maya Chen | `maya.chen@example.com` | Confirmed headphones and mouse |
+| Shopper | Jordan Hale | `jordan.hale@example.com` | Pending desk lamp |
+| Shopper | Samira Ortiz | `samira.ortiz@example.com` | Cancelled mug |
+
+To try guest checkout, stay signed out, add a product, place the order, then open [http://localhost:3000/orders](http://localhost:3000/orders) in the same browser.
+
+You can also register a new account at [http://localhost:3000/register](http://localhost:3000/register).
 
 ## Tests
 
@@ -119,54 +71,29 @@ npm run zip           # write mini-ecommerce-checkout.zip
 npm test
 ```
 
-The suite uses a separate SQLite file (`prisma/test.db`) and covers:
-
-- cart merging and subtotal/total calculation
-- order creation and persistence of orders plus order items
-- server-side price validation when the client sends tampered prices
-- stock validation that rejects quantities above available inventory
-- concurrent checkouts competing for limited stock
-- guest checkout and guest-session isolation
-- signed-in shopper isolation across list, detail, confirm, and cancel
-- admin access to every shopper and guest order
+The suite uses `prisma/test.db` and covers cart totals, order persistence, server-side price checks, stock limits, concurrent checkouts, guest isolation, shopper isolation, and admin access.
 
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/products` | List catalog products with price and stock |
+| `GET` | `/api/products` | List catalog products |
 | `GET` | `/api/products/:id` | Fetch one product |
-| `POST` | `/api/cart/quote` | Price a cart from the database and report stock issues |
-| `POST` | `/api/auth/register` | Create a shopper account and start a session |
-| `POST` | `/api/auth/login` | Sign in with email and password |
-| `POST` | `/api/auth/demo` | Sign in as a seeded demo shopper |
-| `POST` | `/api/auth/logout` | End the current session |
+| `POST` | `/api/cart/quote` | Price a cart from the database |
+| `POST` | `/api/auth/register` | Create a shopper account |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/demo` | Sign in as a demo shopper |
+| `POST` | `/api/auth/logout` | Sign out |
 | `GET` | `/api/auth/me` | Return the signed-in user, or `null` |
-| `POST` | `/api/orders` | Create an order for the signed-in user, or for a guest session |
-| `GET` | `/api/orders` | List orders visible to the current shopper, guest session, or admin |
-| `GET` | `/api/orders/:id` | Fetch one order the caller is allowed to see |
-| `POST` | `/api/orders/:id/confirm` | Confirm a pending order the caller is allowed to manage |
-| `POST` | `/api/orders/:id/cancel` | Cancel an order the caller is allowed to manage and restore stock |
+| `POST` | `/api/orders` | Create an order |
+| `GET` | `/api/orders` | List orders the caller can see |
+| `GET` | `/api/orders/:id` | Fetch one order the caller can see |
+| `POST` | `/api/orders/:id/confirm` | Confirm a pending order |
+| `POST` | `/api/orders/:id/cancel` | Cancel an order and restore stock |
 
-### Quote a cart
+Example checkout payload:
 
-```http
-POST /api/cart/quote
-Content-Type: application/json
-
-{
-  "items": [{ "productId": "prod_ember_mug", "quantity": 2 }]
-}
-```
-
-### Place a guest order
-
-No sign-in is required. The response sets the HttpOnly `lineate_guest` cookie when this browser does not already have a guest session. Send that cookie on later order requests.
-
-```http
-POST /api/orders
-Content-Type: application/json
-
+```json
 {
   "customerName": "Alex Rivera",
   "customerEmail": "alex.rivera@example.com",
@@ -174,23 +101,7 @@ Content-Type: application/json
 }
 ```
 
-### Place an order as a signed-in shopper
-
-Sign in first so the response includes the `lineate_session` cookie, then send that cookie with the order request.
-
-```http
-POST /api/orders
-Content-Type: application/json
-Cookie: lineate_session=...
-
-{
-  "customerName": "Alex Rivera",
-  "customerEmail": "alex.rivera@example.com",
-  "items": [{ "productId": "prod_ember_mug", "quantity": 2 }]
-}
-```
-
-Error responses use this shape:
+Errors use this shape:
 
 ```json
 {
@@ -205,12 +116,12 @@ Error responses use this shape:
 ## Project layout
 
 ```
-prisma/                 schema, migrations, and seed data
-src/app/                pages and API routes
-src/components/         cart state and shared UI
-src/lib/                pricing, checkout, auth, validation, and Prisma client
-tests/                  unit and integration tests
-scripts/zip.sh          clean source archive for submission
+prisma/           schema, migrations, and seed data
+src/app/          pages and API routes
+src/components/   cart state and shared UI
+src/lib/          pricing, checkout, auth, and database helpers
+tests/            unit and integration tests
+scripts/zip.mjs   source archive for submission
 ```
 
 ## Submission archive
@@ -219,4 +130,4 @@ scripts/zip.sh          clean source archive for submission
 npm run zip
 ```
 
-The archive excludes `node_modules`, `.next`, `.git`, local SQLite files, and `.env`. It should stay well under 10 MB.
+The archive excludes `node_modules`, `.next`, `.git`, local SQLite files, and `.env`. It should stay under 10 MB.

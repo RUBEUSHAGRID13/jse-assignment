@@ -50,9 +50,6 @@ prisma/*.db-shm
 # vercel
 .vercel
 
-# generated postgres client
-/src/generated
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -6,6 +6,11 @@ export function jsonOk<T>(data: T, status = 200) {
   return NextResponse.json(data, { status });
 }
 
+export function privateJson(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
 export function jsonError(error: unknown) {
   if (isAppError(error)) {
     return NextResponse.json(

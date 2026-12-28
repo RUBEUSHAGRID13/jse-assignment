@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCartTotals, clientCartSubtotal, mergeCartItems } from "@/lib/cart";
+import { calculateCartTotals, mergeCartItems } from "@/lib/cart";
 import { formatMoney, lineTotalCents } from "@/lib/money";
 
 describe("cart calculations", () => {
@@ -28,15 +28,6 @@ describe("cart calculations", () => {
       shippingCents: 0,
       totalCents: 10000,
     });
-  });
-
-  it("keeps a client-side preview subtotal aligned with the same arithmetic", () => {
-    expect(
-      clientCartSubtotal([
-        { priceCents: 12900, quantity: 1 },
-        { priceCents: 3600, quantity: 2 },
-      ]),
-    ).toBe(20100);
   });
 
   it("formats integer cents as USD", () => {

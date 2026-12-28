@@ -1,7 +1,6 @@
-import { jsonError, jsonOk } from "@/lib/api";
+import { jsonError, jsonOk, privateJson } from "@/lib/api";
 import { resolveOrderAccess } from "@/lib/auth";
 import { getOrderById } from "@/lib/checkout";
-import { privateJson } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 

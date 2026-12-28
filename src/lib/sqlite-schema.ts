@@ -1,6 +1,5 @@
 /**
- * Runtime copy of prisma/migrations. The published server applies these when the
- * SQLite file has no schema yet, because the Prisma CLI is not required at runtime.
+ * Runtime copy of prisma/migrations. Applied when the SQLite file has no schema yet.
  */
 export const SQLITE_MIGRATIONS: Array<{ name: string; sql: string }> = [
   {

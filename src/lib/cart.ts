@@ -38,9 +38,3 @@ export function calculateCartTotals(lines: PricedLine[], shippingCents = SHIPPIN
     totalCents: subtotalCents + shippingCents,
   };
 }
-
-export function clientCartSubtotal(
-  items: Array<{ priceCents: number; quantity: number }>,
-): number {
-  return sumCents(items.map((item) => lineTotalCents(item.priceCents, item.quantity)));
-}

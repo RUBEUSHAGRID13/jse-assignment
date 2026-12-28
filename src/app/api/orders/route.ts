@@ -1,4 +1,4 @@
-import { jsonError, jsonOk, readJson } from "@/lib/api";
+import { jsonError, jsonOk, privateJson, readJson } from "@/lib/api";
 import {
   GUEST_COOKIE_MAX_AGE,
   guestCookie,
@@ -6,7 +6,6 @@ import {
   resolveOrderAccess,
 } from "@/lib/auth";
 import { createOrder, listOrders } from "@/lib/checkout";
-import { privateJson } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
