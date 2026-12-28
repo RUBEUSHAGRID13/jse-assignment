@@ -1,10 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
 import { isPostgresUrl } from "./database-url";
 import { prisma } from "./prisma";
-import { seedDatabase } from "./seed-catalog";
+import { ensureDemoAccounts, seedDatabase } from "./seed-catalog";
 import { splitSqlStatements, SQLITE_MIGRATIONS } from "./sqlite-schema";
 
-const REQUIRED_TABLES = ["User", "Session", "Product", "Order", "OrderItem"];
+const REQUIRED_TABLES = ["User", "Session", "GuestSession", "Product", "Order", "OrderItem"];
+const GUEST_MIGRATION = "20261228120000_guest_checkout_admin";
 
 const globalForDatabase = globalThis as unknown as {
   databaseReady?: Promise<void>;
@@ -32,11 +33,30 @@ async function runStatement(client: PrismaClient, statement: string) {
   await client.$executeRawUnsafe(statement);
 }
 
-async function applySchema(client: PrismaClient) {
-  for (const migration of SQLITE_MIGRATIONS) {
+async function applyMigrations(
+  client: PrismaClient,
+  migrations: Array<{ name: string; sql: string }>,
+) {
+  for (const migration of migrations) {
     for (const statement of splitSqlStatements(migration.sql)) {
       await runStatement(client, statement);
     }
+  }
+}
+
+async function applySchema(client: PrismaClient) {
+  const tables = await tableNames(client);
+
+  if (!tables.has("Product") || !tables.has("User")) {
+    await applyMigrations(client, SQLITE_MIGRATIONS);
+    return;
+  }
+
+  if (!tables.has("GuestSession")) {
+    await applyMigrations(
+      client,
+      SQLITE_MIGRATIONS.filter((migration) => migration.name === GUEST_MIGRATION),
+    );
   }
 }
 
@@ -61,7 +81,10 @@ async function prepareDatabase(
   const productCount = await client.product.count();
   if (productCount === 0) {
     await seedDatabase(client, { reset: true });
+    return;
   }
+
+  await ensureDemoAccounts(client);
 }
 
 export async function prepareSqliteDatabase(

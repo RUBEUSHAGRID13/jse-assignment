@@ -141,12 +141,12 @@ describe("HTTP API", () => {
     expect(error.message).toContain("Last Light Monitor Bar");
   });
 
-  it("rejects order access without a session", async () => {
+  it("lets a visitor with no guest session see an empty order list", async () => {
     const response = await listOrdersRoute(new Request("http://localhost/api/orders"));
     const body = await readJson(response);
 
-    expect(response.status).toBe(401);
-    expect((body.error as { code: string }).code).toBe("UNAUTHORIZED");
+    expect(response.status).toBe(200);
+    expect(body.orders).toEqual([]);
   });
 
   it("hides another shopper's order from list, detail, confirm, and cancel", async () => {
@@ -275,5 +275,27 @@ describe("HTTP API", () => {
     );
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get("set-cookie")).toContain("lineate_session=");
+  });
+
+  it("allows one-click admin demo sign in", async () => {
+    await createUser({
+      id: "user_market_admin",
+      email: "admin@example.com",
+      name: "Market Admin",
+      role: "admin",
+    });
+
+    const response = await demoLoginRoute(
+      new Request("http://localhost/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "admin@example.com" }),
+      }),
+    );
+    const body = await readJson(response);
+
+    expect(response.status).toBe(200);
+    expect((body.user as { role: string }).role).toBe("admin");
+    expect(response.headers.get("set-cookie")).toContain("lineate_session=");
   });
 });

@@ -1,5 +1,5 @@
 import { jsonError, jsonOk } from "@/lib/api";
-import { requireUser } from "@/lib/auth";
+import { resolveOrderAccess } from "@/lib/auth";
 import { cancelOrder } from "@/lib/checkout";
 import { privateJson } from "@/lib/viewer";
 
@@ -10,9 +10,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireUser(request);
+    const access = await resolveOrderAccess(request);
     const { id } = await context.params;
-    const order = await cancelOrder(id, user.id);
+    const order = await cancelOrder(id, access);
     return privateJson(jsonOk({ order }));
   } catch (error) {
     return privateJson(jsonError(error));

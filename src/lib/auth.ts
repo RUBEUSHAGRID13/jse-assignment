@@ -10,19 +10,49 @@ import { demoLoginSchema, loginSchema, parseOrThrow, registerSchema } from "./va
 export { hashPassword, verifyPassword };
 
 export const SESSION_COOKIE = "lineate_session";
+export const GUEST_COOKIE = "lineate_guest";
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const GUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export type UserRole = "shopper" | "admin";
 
 export type PublicUser = {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
 };
 
-export function toPublicUser(user: Pick<User, "id" | "name" | "email">): PublicUser {
+export type OrderAccess =
+  | { role: "admin" }
+  | { role: "shopper"; userId: string }
+  | { role: "guest"; guestSessionId: string }
+  | { role: "anonymous" };
+
+export type OrderOwner = { userId: string } | { guestSessionId: string };
+
+export function shopperAccess(userId: string): OrderAccess {
+  return { role: "shopper", userId };
+}
+
+export function guestAccess(guestSessionId: string): OrderAccess {
+  return { role: "guest", guestSessionId };
+}
+
+export function adminAccess(): OrderAccess {
+  return { role: "admin" };
+}
+
+function toRole(role: string): UserRole {
+  return role === "admin" ? "admin" : "shopper";
+}
+
+export function toPublicUser(user: Pick<User, "id" | "name" | "email" | "role">): PublicUser {
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: toRole(user.role),
   };
 }
 
@@ -46,11 +76,11 @@ function readCookie(request: Request, name: string) {
   return null;
 }
 
-export function sessionCookie(token: string, request: Request, maxAgeSeconds: number) {
+function buildCookie(name: string, value: string, request: Request, maxAgeSeconds: number) {
   const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const secure = forwarded === "https" || new URL(request.url).protocol === "https:";
   const parts = [
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    `${name}=${encodeURIComponent(value)}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
@@ -60,6 +90,14 @@ export function sessionCookie(token: string, request: Request, maxAgeSeconds: nu
     parts.push("Secure");
   }
   return parts.join("; ");
+}
+
+export function sessionCookie(token: string, request: Request, maxAgeSeconds: number) {
+  return buildCookie(SESSION_COOKIE, token, request, maxAgeSeconds);
+}
+
+export function guestCookie(token: string, request: Request, maxAgeSeconds: number) {
+  return buildCookie(GUEST_COOKIE, token, request, maxAgeSeconds);
 }
 
 export function clearSessionCookie(request: Request) {
@@ -108,6 +146,73 @@ export async function requireUser(request: Request): Promise<PublicUser> {
   return user;
 }
 
+export async function getGuestSessionId(request: Request): Promise<string | null> {
+  const token = readCookie(request, GUEST_COOKIE);
+  if (!token) {
+    return null;
+  }
+
+  await ensureDatabaseReady();
+  const session = await prisma.guestSession.findUnique({
+    where: { tokenHash: hashToken(token) },
+  });
+
+  if (!session || session.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
+
+  return session.id;
+}
+
+export async function createGuestSession() {
+  await ensureDatabaseReady();
+  const token = randomBytes(32).toString("base64url");
+  const session = await prisma.guestSession.create({
+    data: {
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + GUEST_TTL_MS),
+    },
+  });
+  return { id: session.id, token };
+}
+
+export async function resolveOrderAccess(request: Request): Promise<OrderAccess> {
+  const user = await getSessionUser(request);
+  if (user?.role === "admin") {
+    return adminAccess();
+  }
+  if (user) {
+    return shopperAccess(user.id);
+  }
+
+  const guestSessionId = await getGuestSessionId(request);
+  if (guestSessionId) {
+    return guestAccess(guestSessionId);
+  }
+
+  return { role: "anonymous" };
+}
+
+export async function resolveCheckoutOwner(request: Request): Promise<{
+  owner: OrderOwner;
+  guestToken: string | null;
+}> {
+  const user = await getSessionUser(request);
+  if (user) {
+    return { owner: { userId: user.id }, guestToken: null };
+  }
+
+  const existingGuestSessionId = await getGuestSessionId(request);
+  if (existingGuestSessionId) {
+    return { owner: { guestSessionId: existingGuestSessionId }, guestToken: null };
+  }
+
+  const created = await createGuestSession();
+  return { owner: { guestSessionId: created.id }, guestToken: created.token };
+}
+
+export const GUEST_COOKIE_MAX_AGE = GUEST_TTL_MS / 1000;
+
 export async function destroySession(request: Request) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) {
@@ -134,6 +239,7 @@ export async function registerUser(rawInput: unknown) {
       name: input.name,
       email,
       passwordHash: await hashPassword(input.password),
+      role: "shopper",
     },
   });
 

@@ -58,6 +58,11 @@ export function Header() {
           {ready && user ? (
             <div className="flex items-center gap-2">
               <span className="px-2 text-sm text-muted">{user.name}</span>
+              {user.role === "admin" ? (
+                <span className="rounded-full bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-dark">
+                  Admin
+                </span>
+              ) : null}
               <button type="button" className="btn btn-secondary min-h-9 px-3 text-sm" onClick={() => void handleSignOut()}>
                 Sign out
               </button>

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 export async function resetDatabase() {
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
+  await prisma.guestSession.deleteMany();
   await prisma.session.deleteMany();
   await prisma.user.deleteMany();
   await prisma.product.deleteMany();
@@ -42,6 +43,7 @@ export async function createUser(
     name: string;
     email: string;
     password: string;
+    role: "shopper" | "admin";
   }> = {},
 ) {
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -51,8 +53,25 @@ export async function createUser(
       name: overrides.name ?? "Alex Rivera",
       email: overrides.email ?? `alex.${suffix}@example.com`,
       passwordHash: await hashPassword(overrides.password ?? "MarketDemo1!"),
+      role: overrides.role ?? "shopper",
     },
   });
+}
+
+export function shopperOwner(userId: string) {
+  return { userId };
+}
+
+export function shopperAccess(userId: string) {
+  return { role: "shopper" as const, userId };
+}
+
+export function guestAccess(guestSessionId: string) {
+  return { role: "guest" as const, guestSessionId };
+}
+
+export function adminAccess() {
+  return { role: "admin" as const };
 }
 
 export const customer = {

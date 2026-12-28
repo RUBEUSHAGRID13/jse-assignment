@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { DEMO_PASSWORD, DEMO_USERS } from "./demo-users";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "./demo-users";
 import { hashPassword } from "./password";
 
 export const SEED_PRODUCTS = [
@@ -148,6 +148,27 @@ export const SEED_PRODUCTS = [
   },
 ] as const;
 
+export async function ensureDemoAccounts(prisma: PrismaClient) {
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+
+  for (const account of DEMO_ACCOUNTS) {
+    await prisma.user.upsert({
+      where: { email: account.email },
+      update: {
+        name: account.name,
+        role: account.role,
+      },
+      create: {
+        id: account.id,
+        name: account.name,
+        email: account.email,
+        passwordHash,
+        role: account.role,
+      },
+    });
+  }
+}
+
 export async function seedDatabase(
   prisma: PrismaClient,
   options: { reset?: boolean } = {},
@@ -155,6 +176,7 @@ export async function seedDatabase(
   if (options.reset) {
     await prisma.orderItem.deleteMany();
     await prisma.order.deleteMany();
+    await prisma.guestSession.deleteMany();
     await prisma.session.deleteMany();
     await prisma.user.deleteMany();
     await prisma.product.deleteMany();
@@ -164,17 +186,7 @@ export async function seedDatabase(
     await prisma.product.create({ data: product });
   }
 
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
-  for (const user of DEMO_USERS) {
-    await prisma.user.create({
-      data: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        passwordHash,
-      },
-    });
-  }
+  await ensureDemoAccounts(prisma);
 
   await prisma.order.create({
     data: {

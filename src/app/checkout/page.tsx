@@ -105,25 +105,6 @@ export default function CheckoutPage() {
     return <p className="text-muted">Preparing checkout…</p>;
   }
 
-  if (!user) {
-    return (
-      <section className="card px-6 py-12 text-center">
-        <h1 className="font-serif text-4xl">Sign in to check out</h1>
-        <p className="mt-3 text-muted">
-          Your order is saved to your account, so only you can view, confirm, or cancel it.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/login?next=/checkout" className="btn btn-primary">
-            Sign in
-          </Link>
-          <Link href="/register" className="btn btn-secondary">
-            Create an account
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
   if (items.length === 0) {
     return (
       <section className="card px-6 py-12 text-center">
@@ -142,7 +123,23 @@ export default function CheckoutPage() {
         <h1 className="font-serif text-4xl">Checkout</h1>
         <p className="mt-2 text-muted">
           Enter your details to place the order. Prices and stock are confirmed on the server.
+          {user
+            ? " This order is saved to your account."
+            : " You can check out as a guest. This browser keeps a private guest session so only you can view or cancel the order."}
         </p>
+        {!user ? (
+          <p className="mt-3 text-sm text-muted">
+            Prefer an account?{" "}
+            <Link href="/login?next=/checkout" className="font-semibold text-accent-dark underline">
+              Sign in
+            </Link>{" "}
+            or{" "}
+            <Link href="/register" className="font-semibold text-accent-dark underline">
+              create one
+            </Link>
+            .
+          </p>
+        ) : null}
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <label className="field">
             <span>Full name</span>

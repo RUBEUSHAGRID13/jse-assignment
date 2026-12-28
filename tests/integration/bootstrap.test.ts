@@ -18,10 +18,12 @@ describe("sqlite bootstrap", () => {
 
       expect(products.length).toBe(13);
       expect(users.map((user) => user.email).sort()).toEqual([
+        "admin@example.com",
         "jordan.hale@example.com",
         "maya.chen@example.com",
         "samira.ortiz@example.com",
       ]);
+      expect(users.find((user) => user.email === "admin@example.com")?.role).toBe("admin");
     } finally {
       await client.$disconnect();
     }

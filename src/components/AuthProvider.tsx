@@ -15,6 +15,7 @@ export type AuthUser = {
   id: string;
   name: string;
   email: string;
+  role: "shopper" | "admin";
 };
 
 type AuthContextValue = {

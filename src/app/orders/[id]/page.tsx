@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { formatMoney } from "@/lib/money";
@@ -12,6 +13,7 @@ type Order = {
   status: string;
   customerName: string;
   customerEmail: string;
+  placedAs: "account" | "guest";
   subtotalCents: number;
   shippingCents: number;
   totalCents: number;
@@ -27,8 +29,8 @@ type Order = {
 
 function OrderDetailContent() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,10 +46,6 @@ function OrderDetailContent() {
         }
       } catch (loadError) {
         if (!cancelled) {
-          if (loadError instanceof ClientApiError && loadError.status === 401) {
-            router.push(`/login?next=/orders/${params.id}`);
-            return;
-          }
           setError(
             loadError instanceof ClientApiError
               ? loadError.message
@@ -61,7 +59,7 @@ function OrderDetailContent() {
     return () => {
       cancelled = true;
     };
-  }, [params.id, router]);
+  }, [params.id]);
 
   async function updateStatus(action: "cancel" | "confirm") {
     if (!order) {
@@ -114,6 +112,11 @@ function OrderDetailContent() {
           <p className="text-sm text-muted">Order {order.id}</p>
           <h1 className="mt-1 font-serif text-4xl">{order.customerName}</h1>
           <p className="text-muted">{order.customerEmail}</p>
+          {user?.role === "admin" ? (
+            <p className="mt-2 text-sm text-muted">
+              Admin · {order.placedAs === "guest" ? "Guest checkout" : "Signed-in shopper"}
+            </p>
+          ) : null}
         </div>
         <OrderStatusBadge status={order.status} />
       </div>

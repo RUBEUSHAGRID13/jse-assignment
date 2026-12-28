@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, Product } from "@prisma/client";
+import type { OrderAccess, OrderOwner } from "./auth";
 import { calculateCartTotals, mergeCartItems } from "./cart";
 import { SHIPPING_CENTS } from "./constants";
 import {
@@ -49,6 +50,7 @@ export type OrderRecord = {
   status: string;
   customerName: string;
   customerEmail: string;
+  placedAs: "account" | "guest";
   subtotalCents: number;
   shippingCents: number;
   totalCents: number;
@@ -66,6 +68,8 @@ export type OrderRecord = {
 
 function serializeOrder(order: {
   id: string;
+  userId: string | null;
+  guestSessionId: string | null;
   status: string;
   customerName: string;
   customerEmail: string;
@@ -84,10 +88,48 @@ function serializeOrder(order: {
   }>;
 }): OrderRecord {
   return {
-    ...order,
+    id: order.id,
+    status: order.status,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    placedAs: order.guestSessionId && !order.userId ? "guest" : "account",
+    subtotalCents: order.subtotalCents,
+    shippingCents: order.shippingCents,
+    totalCents: order.totalCents,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
+    items: order.items.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      productName: item.productName,
+      quantity: item.quantity,
+      unitPriceCents: item.unitPriceCents,
+      lineTotalCents: item.lineTotalCents,
+    })),
   };
+}
+
+function accessWhere(access: OrderAccess, id?: string): Prisma.OrderWhereInput {
+  if (access.role === "admin") {
+    return id ? { id } : {};
+  }
+  if (access.role === "shopper") {
+    return { ...(id ? { id } : {}), userId: access.userId };
+  }
+  if (access.role === "guest") {
+    return { ...(id ? { id } : {}), guestSessionId: access.guestSessionId };
+  }
+  return { id: "__no_access__" };
+}
+
+function ownerData(owner: OrderOwner) {
+  if ("userId" in owner && owner.userId) {
+    return { userId: owner.userId, guestSessionId: null };
+  }
+  if ("guestSessionId" in owner && owner.guestSessionId) {
+    return { userId: null, guestSessionId: owner.guestSessionId };
+  }
+  throw new ValidationError("An order must belong to a shopper or a guest session.");
 }
 
 async function loadProductsById(db: DbClient, productIds: string[]) {
@@ -198,7 +240,7 @@ async function decrementStockOrThrow(
 
 export async function createOrder(
   rawInput: unknown,
-  userId: string,
+  owner: OrderOwner,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   const input = parseOrThrow(createOrderSchema, rawInput);
@@ -241,7 +283,7 @@ export async function createOrder(
 
           return tx.order.create({
             data: {
-              userId,
+              ...ownerData(owner),
               status: "confirmed",
               customerName: input.customerName,
               customerEmail: input.customerEmail.toLowerCase(),
@@ -273,25 +315,29 @@ export async function createOrder(
 }
 
 export async function listOrders(
-  userId: string,
+  access: OrderAccess,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord[]> {
   await ensureDatabaseReady();
+  if (access.role === "anonymous") {
+    return [];
+  }
+
   const orders = await db.order.findMany({
-    where: { userId },
+    where: accessWhere(access),
     include: { items: true },
     orderBy: { createdAt: "desc" },
   });
   return orders.map(serializeOrder);
 }
 
-async function findOwnedOrder(
+async function findAccessibleOrder(
   db: DbClient,
   id: string,
-  userId: string,
+  access: OrderAccess,
 ) {
   const order = await db.order.findFirst({
-    where: { id, userId },
+    where: accessWhere(access, id),
     include: { items: true },
   });
 
@@ -304,16 +350,16 @@ async function findOwnedOrder(
 
 export async function getOrderById(
   id: string,
-  userId: string,
+  access: OrderAccess,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   await ensureDatabaseReady();
-  return serializeOrder(await findOwnedOrder(db, id, userId));
+  return serializeOrder(await findAccessibleOrder(db, id, access));
 }
 
 export async function cancelOrder(
   id: string,
-  userId: string,
+  access: OrderAccess,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   await ensureDatabaseReady();
@@ -323,7 +369,7 @@ export async function cancelOrder(
 
       return db.$transaction(
         async (tx) => {
-          const existing = await findOwnedOrder(tx, id, userId);
+          const existing = await findAccessibleOrder(tx, id, access);
 
           if (existing.status === "cancelled") {
             throw new InvalidStatusError("This order is already cancelled.");
@@ -335,8 +381,7 @@ export async function cancelOrder(
 
           const updated = await tx.order.updateMany({
             where: {
-              id,
-              userId,
+              ...accessWhere(access, id),
               status: { in: ["pending", "confirmed"] },
             },
             data: { status: "cancelled" },
@@ -371,19 +416,19 @@ export async function cancelOrder(
 
 export async function confirmOrder(
   id: string,
-  userId: string,
+  access: OrderAccess,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   await ensureDatabaseReady();
   const order = await db.$transaction(async (tx) => {
-    const existing = await findOwnedOrder(tx, id, userId);
+    const existing = await findAccessibleOrder(tx, id, access);
 
     if (existing.status !== "pending") {
       throw new InvalidStatusError("Only pending orders can be confirmed.");
     }
 
     const updated = await tx.order.updateMany({
-      where: { id, userId, status: "pending" },
+      where: { ...accessWhere(access, id), status: "pending" },
       data: { status: "confirmed" },
     });
 

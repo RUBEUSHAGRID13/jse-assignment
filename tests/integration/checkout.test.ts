@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { quoteCart, createOrder, cancelOrder, confirmOrder, getOrderById, listOrders } from "@/lib/checkout";
 import { InsufficientStockError, NotFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
-import { createProduct, createUser, customer } from "../helpers";
+import {
+  createProduct,
+  createUser,
+  customer,
+  shopperAccess,
+  shopperOwner,
+} from "../helpers";
 
 describe("checkout and persistence", () => {
   it("quotes the cart from database prices and current stock", async () => {
@@ -44,7 +50,7 @@ describe("checkout and persistence", () => {
         ...customer,
         items: [{ productId: headphones.id, quantity: 2 }],
       },
-      user.id,
+      shopperOwner(user.id),
     );
 
     expect(order.status).toBe("confirmed");
@@ -88,7 +94,7 @@ describe("checkout and persistence", () => {
         totalCents: 1,
         shippingCents: 0,
       },
-      user.id,
+      shopperOwner(user.id),
     );
 
     expect(order.items[0].unitPriceCents).toBe(9800);
@@ -110,7 +116,7 @@ describe("checkout and persistence", () => {
           ...customer,
           items: [{ productId: light.id, quantity: 2 }],
         },
-        user.id,
+        shopperOwner(user.id),
       ),
     ).rejects.toBeInstanceOf(InsufficientStockError);
 
@@ -132,10 +138,10 @@ describe("checkout and persistence", () => {
         ...customer,
         items: [{ productId: bottle.id, quantity: 2 }],
       },
-      user.id,
+      shopperOwner(user.id),
     );
 
-    const cancelled = await cancelOrder(order.id, user.id);
+    const cancelled = await cancelOrder(order.id, shopperAccess(user.id));
     expect(cancelled.status).toBe("cancelled");
 
     const restored = await prisma.product.findUniqueOrThrow({ where: { id: bottle.id } });
@@ -152,7 +158,7 @@ describe("checkout and persistence", () => {
         ...customer,
         items: [{ productId: product.id, quantity: 1 }],
       },
-      owner.id,
+      shopperOwner(owner.id),
     );
 
     await prisma.order.update({
@@ -160,10 +166,10 @@ describe("checkout and persistence", () => {
       data: { status: "pending" },
     });
 
-    expect(await listOrders(other.id)).toEqual([]);
-    await expect(getOrderById(order.id, other.id)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(confirmOrder(order.id, other.id)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(cancelOrder(order.id, other.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await listOrders(shopperAccess(other.id))).toEqual([]);
+    await expect(getOrderById(order.id, shopperAccess(other.id))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(confirmOrder(order.id, shopperAccess(other.id))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(cancelOrder(order.id, shopperAccess(other.id))).rejects.toBeInstanceOf(NotFoundError);
 
     const unchanged = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(unchanged.status).toBe("pending");
@@ -195,7 +201,7 @@ describe("concurrent purchases", () => {
             customerEmail: "one@example.com",
             items: [{ productId: product.id, quantity: 1 }],
           },
-          buyerOne.id,
+          shopperOwner(buyerOne.id),
           clientA,
         ),
         createOrder(
@@ -204,7 +210,7 @@ describe("concurrent purchases", () => {
             customerEmail: "two@example.com",
             items: [{ productId: product.id, quantity: 1 }],
           },
-          buyerTwo.id,
+          shopperOwner(buyerTwo.id),
           clientB,
         ),
       ]);
@@ -249,7 +255,7 @@ describe("concurrent purchases", () => {
               customerEmail: `buyer${index + 1}@example.com`,
               items: [{ productId: product.id, quantity: 1 }],
             },
-            buyers[index].id,
+            shopperOwner(buyers[index].id),
             client,
           ),
         ),
