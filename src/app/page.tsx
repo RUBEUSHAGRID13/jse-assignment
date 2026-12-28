@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
+import { ProductImage } from "@/components/ProductImage";
 import { StockBadge } from "@/components/StockBadge";
 import { Toast, type ToastMessage } from "@/components/Toast";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
@@ -182,13 +183,7 @@ export default function CatalogPage() {
           const justAdded = addedProductId === product.id;
           return (
             <article key={product.id} className="card flex flex-col overflow-hidden">
-              {/* Local SVG illustrations do not need Next.js image optimization. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={product.imagePath}
-                alt=""
-                className="h-44 w-full object-cover"
-              />
+              <ProductImage src={product.imagePath} />
               <div className="flex flex-1 flex-col gap-3 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>

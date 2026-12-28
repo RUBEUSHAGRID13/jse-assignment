@@ -37,6 +37,10 @@ SQLite allows one writer at a time, so checkout writes are also queued in proces
 
 Successful checkout writes a `confirmed` order. Seed data also includes a `pending` order and a `cancelled` order so every status is visible immediately. Pending orders can be confirmed. Pending or confirmed orders can be cancelled, which restores stock in a transaction.
 
+## Production Considerations
+
+- Orders are listed globally without authentication so reviewer verification stays effortless. In production, orders would be scoped to an authenticated `user_id` or a signed session/order token, with a separate admin view.
+
 ## Prerequisites
 
 - Node.js 20.9 or newer

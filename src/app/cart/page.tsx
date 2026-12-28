@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/components/CartProvider";
+import { ProductImage } from "@/components/ProductImage";
 import { StockBadge } from "@/components/StockBadge";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { formatMoney } from "@/lib/money";
@@ -129,12 +130,9 @@ export default function CartPage() {
 
           return (
           <article key={item.productId} className="card flex flex-col gap-4 p-4 sm:flex-row">
-            {/* Local SVG illustrations do not need Next.js image optimization. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <ProductImage
               src={item.imagePath}
-              alt=""
-              className="h-28 w-full rounded-2xl object-cover sm:w-36"
+              className="w-full shrink-0 overflow-hidden rounded-2xl sm:w-40"
             />
             <div className="flex flex-1 flex-col gap-3">
               <div className="flex items-start justify-between gap-3">
