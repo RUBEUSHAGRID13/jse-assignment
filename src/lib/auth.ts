@@ -1,12 +1,13 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes } from "node:crypto";
 import type { User } from "@prisma/client";
+import { ensureDatabaseReady } from "./db-ready";
 import { isDemoEmail } from "./demo-users";
 import { ConflictError, UnauthorizedError, ValidationError } from "./errors";
+import { hashPassword, verifyPassword } from "./password";
 import { prisma } from "./prisma";
 import { demoLoginSchema, loginSchema, parseOrThrow, registerSchema } from "./validation";
 
-const scrypt = promisify(scryptCallback);
+export { hashPassword, verifyPassword };
 
 export const SESSION_COOKIE = "lineate_session";
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -23,23 +24,6 @@ export function toPublicUser(user: Pick<User, "id" | "name" | "email">): PublicU
     name: user.name,
     email: user.email,
   };
-}
-
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString("hex");
-  const derived = (await scrypt(password, salt, 64)) as Buffer;
-  return `scrypt$${salt}$${derived.toString("hex")}`;
-}
-
-export async function verifyPassword(password: string, stored: string) {
-  const [scheme, salt, hash] = stored.split("$");
-  if (scheme !== "scrypt" || !salt || !hash) {
-    return false;
-  }
-
-  const derived = (await scrypt(password, salt, 64)) as Buffer;
-  const expected = Buffer.from(hash, "hex");
-  return derived.length === expected.length && timingSafeEqual(derived, expected);
 }
 
 function hashToken(token: string) {
@@ -100,6 +84,7 @@ export async function getSessionUser(request: Request): Promise<PublicUser | nul
     return null;
   }
 
+  await ensureDatabaseReady();
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
     include: { user: true },
@@ -129,6 +114,7 @@ export async function destroySession(request: Request) {
     return;
   }
 
+  await ensureDatabaseReady();
   await prisma.session.deleteMany({
     where: { tokenHash: hashToken(token) },
   });
@@ -136,6 +122,7 @@ export async function destroySession(request: Request) {
 
 export async function registerUser(rawInput: unknown) {
   const input = parseOrThrow(registerSchema, rawInput);
+  await ensureDatabaseReady();
   const email = input.email.toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -155,6 +142,7 @@ export async function registerUser(rawInput: unknown) {
 
 export async function loginUser(rawInput: unknown) {
   const input = parseOrThrow(loginSchema, rawInput);
+  await ensureDatabaseReady();
   const user = await prisma.user.findUnique({
     where: { email: input.email.toLowerCase() },
   });
@@ -168,6 +156,7 @@ export async function loginUser(rawInput: unknown) {
 
 export async function loginDemoUser(rawInput: unknown) {
   const input = parseOrThrow(demoLoginSchema, rawInput);
+  await ensureDatabaseReady();
   const email = input.email.toLowerCase();
   if (!isDemoEmail(email)) {
     throw new ValidationError("That demo account is not available.");

@@ -11,6 +11,7 @@ import {
   type StockIssue,
 } from "./errors";
 import { lineTotalCents } from "./money";
+import { ensureDatabaseReady } from "./db-ready";
 import { configureSqlite, prisma } from "./prisma";
 import { withSqliteRetry, withSqliteWriteLock } from "./sqlite-lock";
 import {
@@ -146,6 +147,7 @@ export async function quoteCart(
   db: PrismaClient = prisma,
 ): Promise<CartQuote> {
   const input = parseOrThrow(cartQuoteSchema, rawInput);
+  await ensureDatabaseReady();
   const merged = mergeCartItems(input.items);
 
   if (merged.length === 0) {
@@ -200,6 +202,7 @@ export async function createOrder(
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
   const input = parseOrThrow(createOrderSchema, rawInput);
+  await ensureDatabaseReady();
   const merged = mergeCartItems(input.items);
 
   if (merged.length === 0) {
@@ -273,6 +276,7 @@ export async function listOrders(
   userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord[]> {
+  await ensureDatabaseReady();
   const orders = await db.order.findMany({
     where: { userId },
     include: { items: true },
@@ -303,6 +307,7 @@ export async function getOrderById(
   userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
+  await ensureDatabaseReady();
   return serializeOrder(await findOwnedOrder(db, id, userId));
 }
 
@@ -311,6 +316,7 @@ export async function cancelOrder(
   userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
+  await ensureDatabaseReady();
   const order = await withSqliteWriteLock(() =>
     withSqliteRetry(async () => {
       await configureSqlite(db);
@@ -368,6 +374,7 @@ export async function confirmOrder(
   userId: string,
   db: PrismaClient = prisma,
 ): Promise<OrderRecord> {
+  await ensureDatabaseReady();
   const order = await db.$transaction(async (tx) => {
     const existing = await findOwnedOrder(tx, id, userId);
 

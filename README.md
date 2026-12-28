@@ -75,6 +75,8 @@ npm run dev
 
 `npm run setup` generates the Prisma client, applies migrations, and seeds sample products, three demo accounts, and one example order for each account.
 
+The published app does not receive the local `.env` file or `prisma/dev.db`. On first request it creates a writable SQLite file, applies the schema, and loads the same seed data, so the catalog and demo accounts work without a separate database setup. Local `npm run dev`, `npm run build`, and `npm test` still use the SQLite files from `.env` and the test setup.
+
 Open [http://localhost:3000](http://localhost:3000).
 
 Useful follow-up commands:

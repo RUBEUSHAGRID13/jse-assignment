@@ -1,4 +1,5 @@
 import type { PrismaClient, Product } from "@prisma/client";
+import { ensureDatabaseReady } from "./db-ready";
 import { prisma } from "./prisma";
 import { NotFoundError } from "./errors";
 
@@ -29,6 +30,7 @@ export function toCatalogProduct(product: Product): CatalogProduct {
 }
 
 export async function listProducts(db: PrismaClient = prisma): Promise<CatalogProduct[]> {
+  await ensureDatabaseReady();
   const products = await db.product.findMany({
     orderBy: [{ category: "asc" }, { name: "asc" }],
   });
@@ -39,6 +41,7 @@ export async function getProductById(
   id: string,
   db: PrismaClient = prisma,
 ): Promise<CatalogProduct> {
+  await ensureDatabaseReady();
   const product = await db.product.findUnique({ where: { id } });
   if (!product) {
     throw new NotFoundError("That product could not be found.");
