@@ -95,6 +95,119 @@ input {
   transform: translateY(-1px);
 }
 
+.btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.add-to-cart {
+  min-width: 132px;
+}
+
+.add-to-cart.is-added {
+  background: var(--accent-dark);
+}
+
+.cart-badge {
+  transform-origin: center;
+}
+
+.cart-badge-pulse {
+  animation: cart-pulse 480ms ease;
+}
+
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(460px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  animation: toast-in 180ms ease;
+}
+
+.toast-success {
+  background: var(--ink);
+  color: white;
+}
+
+.toast-error {
+  background: var(--danger);
+  color: white;
+}
+
+.toast p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.toast-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.toast-link,
+.toast-dismiss {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .toast {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .toast-actions {
+    margin-left: 0;
+  }
+}
+
+@keyframes cart-pulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .cart-badge-pulse,
+  .toast {
+    animation: none;
+    transition: none;
+  }
+}
+
 .btn-primary {
   background: var(--accent);
   color: white;

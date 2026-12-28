@@ -12,7 +12,7 @@ const links = [
 
 export function Header() {
   const pathname = usePathname();
-  const { itemCount, hydrated } = useCart();
+  const { itemCount, hydrated, addGeneration } = useCart();
 
   return (
     <header className="sticky top-0 z-20 border-b border-line/80 bg-paper/90 backdrop-blur">
@@ -34,7 +34,12 @@ export function Header() {
               >
                 {link.label}
                 {link.href === "/cart" ? (
-                  <span className="ml-2 inline-flex min-w-6 justify-center rounded-full bg-ink px-1.5 text-xs text-white">
+                  <span
+                    key={addGeneration}
+                    className={`cart-badge ml-2 inline-flex min-w-6 justify-center rounded-full bg-ink px-1.5 text-xs text-white ${
+                      addGeneration > 0 ? "cart-badge-pulse" : ""
+                    }`}
+                  >
                     {hydrated ? itemCount : 0}
                   </span>
                 ) : null}

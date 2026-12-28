@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { StockBadge } from "@/components/StockBadge";
+import { Toast, type ToastMessage } from "@/components/Toast";
 import { apiFetch, ClientApiError } from "@/lib/client-api";
 import { formatMoney } from "@/lib/money";
 
@@ -18,13 +19,35 @@ type Product = {
   inStock: boolean;
 };
 
+const ADDED_BUTTON_MS = 1200;
+const TOAST_MS = 2600;
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path
+        d="M3.2 8.4 6.3 11.4 12.8 4.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export default function CatalogPage() {
   const { addItem } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
   const [category, setCategory] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const addedTimer = useRef<number | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const toastId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +79,17 @@ export default function CatalogPage() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (addedTimer.current) {
+        window.clearTimeout(addedTimer.current);
+      }
+      if (toastTimer.current) {
+        window.clearTimeout(toastTimer.current);
+      }
+    };
+  }, []);
+
   const categories = useMemo(
     () => ["All", ...new Set(products.map((product) => product.category))],
     [products],
@@ -65,6 +99,17 @@ export default function CatalogPage() {
     category === "All"
       ? products
       : products.filter((product) => product.category === category);
+
+  function showToast(next: Omit<ToastMessage, "id">) {
+    toastId.current += 1;
+    setToast({ ...next, id: toastId.current });
+    if (toastTimer.current) {
+      window.clearTimeout(toastTimer.current);
+    }
+    toastTimer.current = window.setTimeout(() => {
+      setToast(null);
+    }, TOAST_MS);
+  }
 
   function handleAdd(product: Product) {
     const addError = addItem({
@@ -76,11 +121,24 @@ export default function CatalogPage() {
     });
 
     if (addError) {
-      setNotice(addError);
+      showToast({ tone: "error", message: addError });
       return;
     }
 
-    setNotice(`${product.name} was added to your cart.`);
+    setAddedProductId(product.id);
+    if (addedTimer.current) {
+      window.clearTimeout(addedTimer.current);
+    }
+    addedTimer.current = window.setTimeout(() => {
+      setAddedProductId((current) => (current === product.id ? null : current));
+    }, ADDED_BUTTON_MS);
+
+    showToast({
+      tone: "success",
+      message: `Added ${product.name} to cart`,
+      actionHref: "/cart",
+      actionLabel: "View Cart",
+    });
   }
 
   return (
@@ -111,11 +169,6 @@ export default function CatalogPage() {
         ))}
       </div>
 
-      {notice ? (
-        <p className="rounded-2xl bg-accent-soft px-4 py-3 text-accent-dark" role="status">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <p className="rounded-2xl bg-danger-soft px-4 py-3 text-danger" role="alert">
           {error}
@@ -125,41 +178,57 @@ export default function CatalogPage() {
       {loading ? <p className="text-muted">Loading the catalog…</p> : null}
 
       <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {visibleProducts.map((product) => (
-          <article key={product.id} className="card flex flex-col overflow-hidden">
-            {/* Local SVG illustrations do not need Next.js image optimization. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={product.imagePath}
-              alt=""
-              className="h-44 w-full object-cover"
-            />
-            <div className="flex flex-1 flex-col gap-3 p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-                    {product.category}
-                  </p>
-                  <h2 className="mt-1 font-serif text-2xl">{product.name}</h2>
+        {visibleProducts.map((product) => {
+          const justAdded = addedProductId === product.id;
+          return (
+            <article key={product.id} className="card flex flex-col overflow-hidden">
+              {/* Local SVG illustrations do not need Next.js image optimization. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={product.imagePath}
+                alt=""
+                className="h-44 w-full object-cover"
+              />
+              <div className="flex flex-1 flex-col gap-3 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+                      {product.category}
+                    </p>
+                    <h2 className="mt-1 font-serif text-2xl">{product.name}</h2>
+                  </div>
+                  <StockBadge stock={product.stock} />
                 </div>
-                <StockBadge stock={product.stock} />
+                <p className="flex-1 text-muted">{product.description}</p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-lg font-semibold">{formatMoney(product.priceCents)}</p>
+                  <button
+                    type="button"
+                    className={`btn btn-primary add-to-cart ${justAdded ? "is-added" : ""}`}
+                    disabled={!product.inStock}
+                    onClick={() => handleAdd(product)}
+                  >
+                    {product.inStock ? (
+                      justAdded ? (
+                        <>
+                          <CheckIcon />
+                          Added!
+                        </>
+                      ) : (
+                        "Add to cart"
+                      )
+                    ) : (
+                      "Sold out"
+                    )}
+                  </button>
+                </div>
               </div>
-              <p className="flex-1 text-muted">{product.description}</p>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-lg font-semibold">{formatMoney(product.priceCents)}</p>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={!product.inStock}
-                  onClick={() => handleAdd(product)}
-                >
-                  {product.inStock ? "Add to cart" : "Sold out"}
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </section>
+
+      {toast ? <Toast toast={toast} onDismiss={() => setToast(null)} /> : null}
     </div>
   );
 }

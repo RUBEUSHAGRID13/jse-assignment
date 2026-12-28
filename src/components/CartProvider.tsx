@@ -26,6 +26,7 @@ type CartContextValue = {
   items: CartLine[];
   itemCount: number;
   hydrated: boolean;
+  addGeneration: number;
   addItem: (product: CartProduct, quantity?: number) => string | null;
   setQuantity: (productId: string, quantity: number) => string | null;
   removeItem: (productId: string) => void;
@@ -38,6 +39,7 @@ const EMPTY_CART: CartLine[] = [];
 
 let cartItems: CartLine[] = EMPTY_CART;
 let hydrated = false;
+let addGeneration = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -94,6 +96,14 @@ function getServerHydratedSnapshot() {
   return false;
 }
 
+function getAddGenerationSnapshot() {
+  return addGeneration;
+}
+
+function getServerAddGenerationSnapshot() {
+  return 0;
+}
+
 function setCartItems(next: CartLine[]) {
   cartItems = next;
   if (typeof window !== "undefined") {
@@ -109,6 +119,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     getHydratedSnapshot,
     getServerHydratedSnapshot,
   );
+  const latestAddGeneration = useSyncExternalStore(
+    subscribe,
+    getAddGenerationSnapshot,
+    getServerAddGenerationSnapshot,
+  );
 
   const addItem = useCallback((product: CartProduct, quantity = 1) => {
     const existing = cartItems.find((item) => item.id === product.id);
@@ -123,6 +138,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? `Only 1 unit of ${product.name} is available.`
         : `Only ${product.stock} units of ${product.name} are available.`;
     }
+
+    addGeneration += 1;
 
     if (existing) {
       setCartItems(
@@ -205,13 +222,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       itemCount: items.reduce((count, item) => count + item.quantity, 0),
       hydrated: isHydrated,
+      addGeneration: latestAddGeneration,
       addItem,
       setQuantity,
       removeItem,
       clearCart,
       syncStock,
     }),
-    [items, isHydrated, addItem, setQuantity, removeItem, clearCart, syncStock],
+    [items, isHydrated, latestAddGeneration, addItem, setQuantity, removeItem, clearCart, syncStock],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
